@@ -11,6 +11,7 @@ import 'dart:async';
 import 'pin_manager.dart';
 import 'pin_setup_screen.dart';
 import 'pin_verify_screen.dart';
+import 'bank_notification_parser.dart';
 
 void main() {
   runApp(const MyApp());
@@ -127,6 +128,7 @@ class NotificationData {
   final String title;
   final String content;
   final DateTime time;
+  BankTransaction? _parsedTransaction;
   
   NotificationData({
     String? id,
@@ -135,6 +137,18 @@ class NotificationData {
     required this.content,
     required this.time,
   }) : id = id ?? '${packageName}_${title}_${content}_${time.millisecondsSinceEpoch}';
+  
+  /// Lấy thông tin giao dịch đã parse
+  BankTransaction get parsedTransaction {
+    _parsedTransaction ??= BankTransaction.parse('$title\n$content');
+    return _parsedTransaction!;
+  }
+  
+  /// Kiểm tra có phải thông báo ngân hàng không
+  bool get isBankNotification {
+    final transaction = parsedTransaction;
+    return transaction.amount != null && transaction.amount! > 0;
+  }
   
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -876,78 +890,180 @@ class _NotificationListenerPageState extends State<NotificationListenerPage> {
             ),
             isThreeLine: true,
             onTap: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text(notif.title),
-                  content: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (amount.isNotEmpty) ...[
-                          Text(
-                            'Số tiền:',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey.shade700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            amount,
-                            style: TextStyle(
-                              color: Colors.green.shade700,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                        Text(
-                          'Nội dung:',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(notif.content),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Thời gian:',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(DateFormat('dd/MM/yyyy HH:mm:ss').format(notif.time)),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Ứng dụng:',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(notif.packageName),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Đóng'),
-                    ),
-                  ],
-                ),
-              );
+              _showNotificationDetail(context, notif);
             },
+            trailing: Icon(Icons.chevron_right, color: Colors.grey.shade400),
           ),
         );
       },
+    );
+  }
+  
+  void _showNotificationDetail(BuildContext context, NotificationData notif) {
+    final transaction = notif.parsedTransaction;
+    final bool hasParsedData = transaction.amount != null && transaction.amount! > 0;
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              hasParsedData ? Icons.account_balance : Icons.notifications,
+              color: hasParsedData ? Colors.blue : Colors.grey,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                notif.title,
+                style: const TextStyle(fontSize: 18),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasParsedData) ...[
+                // Hiển thị thông tin đã parse
+                _buildDetailSection(
+                  icon: Icons.account_balance,
+                  label: 'Ngân hàng',
+                  value: transaction.bankName ?? 'N/A',
+                  color: Colors.blue,
+                ),
+                const Divider(),
+                _buildDetailSection(
+                  icon: Icons.credit_card,
+                  label: 'Số tài khoản (STK)',
+                  value: transaction.accountNumber ?? 'N/A',
+                  color: Colors.purple,
+                ),
+                const Divider(),
+                _buildDetailSection(
+                  icon: transaction.isIncoming() ? Icons.arrow_downward : Icons.arrow_upward,
+                  label: 'Giao dịch (GD)',
+                  value: transaction.formatAmount(),
+                  color: transaction.isIncoming() ? Colors.green : Colors.red,
+                  valueStyle: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Divider(),
+                _buildDetailSection(
+                  icon: Icons.access_time,
+                  label: 'Thời gian',
+                  value: transaction.formatTime(),
+                  color: Colors.orange,
+                ),
+                const Divider(),
+                _buildDetailSection(
+                  icon: Icons.account_balance_wallet,
+                  label: 'Số dư (SD)',
+                  value: transaction.formatBalance(),
+                  color: Colors.teal,
+                ),
+                const Divider(),
+                _buildDetailSection(
+                  icon: Icons.description,
+                  label: 'Nội dung (ND)',
+                  value: transaction.description ?? 'N/A',
+                  color: Colors.indigo,
+                ),
+                const Divider(height: 24),
+                const Text(
+                  'Thông tin gốc:',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              // Hiển thị thông tin gốc
+              Text(
+                'Nội dung:',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                notif.content,
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Ứng dụng:',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                notif.packageName,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Đóng'),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildDetailSection({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+    TextStyle? valueStyle,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: valueStyle ?? TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
