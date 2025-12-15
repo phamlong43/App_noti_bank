@@ -18,8 +18,8 @@ class BankTransaction {
     this.bankName,
   });
   
-  /// Parse từ nội dung thông báo
-  factory BankTransaction.parse(String content) {
+  /// Parse từ nội dung thông báo với package name
+  factory BankTransaction.parse(String content, {String? packageName}) {
     String? accountNumber;
     String? transactionType;
     double? amount;
@@ -29,31 +29,12 @@ class BankTransaction {
     String? bankName;
     
     try {
-      // Phát hiện ngân hàng
-      if (content.toUpperCase().contains('MOMO')) {
-        bankName = 'MoMo';
-      } else if (content.toUpperCase().contains('VIETCOMBANK') || content.toUpperCase().contains('VCB')) {
-        bankName = 'Vietcombank';
-      } else if (content.toUpperCase().contains('TECHCOMBANK') || content.toUpperCase().contains('TCB')) {
-        bankName = 'Techcombank';
-      } else if (content.toUpperCase().contains('MBBANK') || content.toUpperCase().contains('MB BANK')) {
-        bankName = 'MB Bank';
-      } else if (content.toUpperCase().contains('BIDV')) {
-        bankName = 'BIDV';
-      } else if (content.toUpperCase().contains('AGRIBANK')) {
-        bankName = 'Agribank';
-      } else if (content.toUpperCase().contains('VIETINBANK')) {
-        bankName = 'VietinBank';
-      } else if (content.toUpperCase().contains('SACOMBANK')) {
-        bankName = 'Sacombank';
-      } else if (content.toUpperCase().contains('ACB')) {
-        bankName = 'ACB';
-      } else if (content.toUpperCase().contains('TPBANK') || content.toUpperCase().contains('TP BANK')) {
-        bankName = 'TPBank';
-      } else if (content.toUpperCase().contains('VPBANK')) {
-        bankName = 'VPBank';
-      } else {
-        bankName = 'Unknown';
+      // Phát hiện ngân hàng dựa trên package name
+      bankName = _detectBankFromPackage(packageName);
+      
+      // Nếu không detect được từ package name, thử từ content
+      if (bankName == 'Unknown' && packageName != null) {
+        bankName = _detectBankFromContent(content);
       }
       
       // Parse STK (Số tài khoản)
@@ -201,4 +182,127 @@ BankTransaction {
   String toJson() {
     return toMap().toString();
   }
+  
+  /// Detect bank từ package name
+  static String _detectBankFromPackage(String? packageName) {
+    if (packageName == null || packageName.isEmpty) return 'Unknown';
+    
+    final package = packageName.toLowerCase();
+    
+    // E-wallets
+    if (package.contains('momo') || package.contains('com.mservice')) {
+      return 'MoMo';
+    } else if (package.contains('zalopay') || package.contains('vn.zalopay')) {
+      return 'ZaloPay';
+    } else if (package.contains('viettelpay') || package.contains('vn.viettelpay')) {
+      return 'ViettelPay';
+    } else if (package.contains('vnpay') || package.contains('vn.vnpay')) {
+      return 'VNPay';
+    } else if (package.contains('shopeepay') || package.contains('shopee')) {
+      return 'ShopeePay';
+    }
+    
+    // Banks
+    else if (package.contains('vietcombank') || package.contains('vcb')) {
+      return 'Vietcombank';
+    } else if (package.contains('techcombank') || package.contains('tcb')) {
+      return 'Techcombank';
+    } else if (package.contains('mbbank') || package.contains('com.mbmobile')) {
+      return 'MB Bank';
+    } else if (package.contains('bidv')) {
+      return 'BIDV';
+    } else if (package.contains('agribank')) {
+      return 'Agribank';
+    } else if (package.contains('vietinbank')) {
+      return 'VietinBank';
+    } else if (package.contains('sacombank')) {
+      return 'Sacombank';
+    } else if (package.contains('acb') || package.contains('com.vnaccs')) {
+      return 'ACB';
+    } else if (package.contains('tpbank')) {
+      return 'TPBank';
+    } else if (package.contains('vpbank')) {
+      return 'VPBank';
+    } else if (package.contains('vib') || package.contains('intbankvn')) {
+      return 'VIB';
+    } else if (package.contains('hdbank')) {
+      return 'HDBank';
+    } else if (package.contains('scb') || package.contains('saigonbank')) {
+      return 'SCB';
+    } else if (package.contains('ocb')) {
+      return 'OCB';
+    } else if (package.contains('shb') || package.contains('saigonhanoi')) {
+      return 'SHB';
+    } else if (package.contains('msb') || package.contains('maritimebank')) {
+      return 'MSB';
+    } else if (package.contains('seabank') || package.contains('seab')) {
+      return 'SeABank';
+    } else if (package.contains('lienvietpost') || package.contains('lpbank')) {
+      return 'LPBank';
+    } else if (package.contains('bacabank') || package.contains('nasb')) {
+      return 'BacABank';
+    } else if (package.contains('pgbank') || package.contains('petrolimex')) {
+      return 'PGBank';
+    } else if (package.contains('kienlongbank') || package.contains('klb')) {
+      return 'KienLongBank';
+    } else if (package.contains('vietabank') || package.contains('vab')) {
+      return 'VietABank';
+    } else if (package.contains('oceanbank') || package.contains('gpb')) {
+      return 'OceanBank';
+    } else if (package.contains('abbank')) {
+      return 'ABBank';
+    } else if (package.contains('namabank') || package.contains('navibank')) {
+      return 'NamABank';
+    } else if (package.contains('baovietbank') || package.contains('bvb')) {
+      return 'BaoViet Bank';
+    } else if (package.contains('pvcombank')) {
+      return 'PVcomBank';
+    } else if (package.contains('vietbank')) {
+      return 'VietBank';
+    } else if (package.contains('cbbank') || package.contains('conbbank')) {
+      return 'CBBank';
+    }
+    
+    return 'Unknown';
+  }
+  
+  /// Detect bank từ content (fallback)
+  static String _detectBankFromContent(String content) {
+    final upperContent = content.toUpperCase();
+    
+    if (upperContent.contains('MOMO')) {
+      return 'MoMo';
+    } else if (upperContent.contains('ZALOPAY')) {
+      return 'ZaloPay';
+    } else if (upperContent.contains('VIETTELPAY')) {
+      return 'ViettelPay';
+    } else if (upperContent.contains('VNPAY')) {
+      return 'VNPay';
+    } else if (upperContent.contains('SHOPEEPAY')) {
+      return 'ShopeePay';
+    } else if (upperContent.contains('VIETCOMBANK') || upperContent.contains('VCB')) {
+      return 'Vietcombank';
+    } else if (upperContent.contains('TECHCOMBANK') || upperContent.contains('TCB')) {
+      return 'Techcombank';
+    } else if (upperContent.contains('MBBANK') || upperContent.contains('MB BANK')) {
+      return 'MB Bank';
+    } else if (upperContent.contains('BIDV')) {
+      return 'BIDV';
+    } else if (upperContent.contains('AGRIBANK')) {
+      return 'Agribank';
+    } else if (upperContent.contains('VIETINBANK')) {
+      return 'VietinBank';
+    } else if (upperContent.contains('SACOMBANK')) {
+      return 'Sacombank';
+    } else if (upperContent.contains('ACB')) {
+      return 'ACB';
+    } else if (upperContent.contains('TPBANK') || upperContent.contains('TP BANK')) {
+      return 'TPBank';
+    } else if (upperContent.contains('VPBANK')) {
+      return 'VPBank';
+    }
+    
+    return 'Unknown';
+  }
 }
+

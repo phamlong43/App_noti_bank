@@ -140,7 +140,10 @@ class NotificationData {
   
   /// Lấy thông tin giao dịch đã parse
   BankTransaction get parsedTransaction {
-    _parsedTransaction ??= BankTransaction.parse('$title\n$content');
+    _parsedTransaction ??= BankTransaction.parse(
+      '$title\n$content',
+      packageName: packageName,
+    );
     return _parsedTransaction!;
   }
   
